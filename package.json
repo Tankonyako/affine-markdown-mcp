@@ -1,0 +1,37 @@
+{
+    "name": "affine-markdown-mcp",
+    "version": "0.1.0",
+    "description": "MCP server for self-hosted AFFiNE: read and write docs as Markdown, see the folder tree, manage Kanban boards.",
+    "license": "MIT",
+    "type": "module",
+    "keywords": [
+        "affine",
+        "mcp",
+        "model-context-protocol",
+        "kanban",
+        "markdown",
+        "claude"
+    ],
+    "bin": {
+        "affine-markdown-mcp": "dist/main.js"
+    },
+    "files": [
+        "dist",
+        "README.md",
+        "LICENSE"
+    ],
+    "engines": {
+        "node": ">=22.18.0"
+    },
+    "scripts": {
+        "start": "node src/main.ts",
+        "build": "tsc -p tsconfig.build.json",
+        "typecheck": "tsc -p tsconfig.json",
+        "lint": "eslint src test scripts",
+        "test": "node --test \"test/unit/**/*.test.ts\"",
+        "test:integration": "node --test --test-concurrency=1 \"test/integration/**/*.test.ts\"",
+        "setup:bot": "node scripts/setup-bot.ts",
+        "dump": "node scripts/dump-doc.ts",
+        "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    }
+}

@@ -1,0 +1,3 @@
+# LF in the repo and in the working copy on every OS, same as .editorconfig
+* text=auto eol=lf
+*.png binary
