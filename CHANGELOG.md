@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5 (2026-11-30)
+
+- README media by full raw URL again, the repo is public and npm shows it
+
 ## 0.1.4 (2026-11-30)
 
 - README media by relative path, so it shows in a private repo too
