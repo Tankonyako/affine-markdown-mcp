@@ -109,21 +109,70 @@ A line in the project's `CLAUDE.md` helps the agent use it, for example *"Tasks 
 
 <br>
 
-## How Markdown maps to AFFiNE
+## What is supported
 
-| Markdown | AFFiNE block |
-|---|---|
-| `#` to `######` | heading 1 to 6 |
-| text with `**bold**` `*italic*` `~~strike~~` `` `code` `` `[link](url)` | paragraph with the same formatting |
-| `- item`, `1. item`, nested | bulleted / numbered list, nested |
-| `- [ ] todo`, `- [x] done` | todo list |
-| `> quote` | quote |
-| fenced code with a language | code block |
-| `---` | divider |
-| GFM table | AFFiNE table |
-| `[Title](affine://<docId>)` | link to another doc (`@` mention) |
+✅ works, ⚠️ works with a limit, ❌ not supported
 
-Blocks Markdown cannot show (images, embeds, attachments) are read as a marker `<!-- affine:block <id> affine:image -->`. A **board** is read as a table between `<!-- board:<id> ... -->` and `<!-- /board -->`. When the agent writes the doc back with `replace` and leaves a marker or the board section in place, that block stays exactly as it was (at the new position). Taking a marker out removes the block, so `replace` is marked destructive for the client.
+**Doc content** (read gives Markdown, write takes Markdown)
+
+| AFFiNE | Markdown | Read | Write | Note |
+|---|---|:-:|:-:|---|
+| Headings 1 to 6 | `#` to `######` | ✅ | ✅ | |
+| Paragraphs | text | ✅ | ✅ | |
+| Bold, italic, strike, inline code, links | `**b**` `*i*` `~~s~~` `` `c` `` `[t](url)` | ✅ | ✅ | |
+| Underline, text color, highlight | | ⚠️ | ❌ | read as plain text, gone after a `replace` |
+| Bulleted and numbered lists, nested | `- item`, `1. item` | ✅ | ✅ | |
+| Todo lists | `- [ ] todo`, `- [x] done` | ✅ | ✅ | |
+| Quotes | `> quote` | ✅ | ✅ | |
+| Code blocks with language | fenced code | ✅ | ✅ | |
+| Dividers | `---` | ✅ | ✅ | |
+| Tables | GFM table | ✅ | ✅ | AFFiNE table block |
+| Links to other docs (`@` mention) | `[Title](affine://<docId>)` | ✅ | ✅ | |
+| Kanban board (database block) | `<!-- board:... -->` section | ⚠️ | ⚠️ | read as a table, kept as it is on `replace`, cards change only through the board tools |
+| Images, attachments, embeds, bookmarks, callouts, LaTeX and other blocks | `<!-- affine:block <id> <type> -->` | ⚠️ | ⚠️ | read as a marker, kept in place on `replace` while the marker stays, new ones cannot be added |
+| Edgeless (canvas) content | | ❌ | ❌ | only the document view |
+| Doc properties (Info), comments | | ❌ | ❌ | |
+
+**Boards**
+
+| Feature | | Note |
+|---|:-:|---|
+| Find boards in a doc or the whole workspace, with lanes | ✅ | `list_boards` |
+| Read cards grouped by lane, with fields | ✅ | `read_board` |
+| Add, rename, move, delete cards | ✅ | by card title or id |
+| Fields: select, multi-select, text, number, checkbox, date | ✅ | new select values (a new status, a new author) are added to the board |
+| Other field types (link, progress, ...) | ⚠️ | read as stored, written as plain text |
+| Create a board or change its columns and views | ❌ | make the board in the editor, then the agent manages its cards |
+
+**Workspace**
+
+| Feature | | Note |
+|---|:-:|---|
+| Folder tree like the sidebar | ✅ | `tree` |
+| Search docs by title and text | ⚠️ | reads docs one by one, max 300 |
+| Create, rename and move docs | ✅ | |
+| Create folders | ✅ | at the top or inside another |
+| Rename or delete folders | ❌ | |
+| Trash and restore docs | ✅ | |
+| Delete a doc for good | ❌ | on purpose, empty the trash in AFFiNE |
+| Tags, collections | ❌ | |
+| Several workspaces | ✅ | by id or name, `AFFINE_WORKSPACE_ID` is the default |
+| Read only mode | ✅ | `AFFINE_READ_ONLY=true` |
+| Edits next to people working in the same doc | ✅ | changes merge through Yjs, nothing is overwritten whole |
+
+**Server**
+
+| Setup | | Note |
+|---|:-:|---|
+| Self-hosted AFFiNE 0.20 to 0.27.4 | ✅ | |
+| Self-hosted AFFiNE 0.27.5 and newer | ❌ | new sync join protocol, the server stops with a clear message |
+| AFFiNE Cloud (app.affine.pro) | ❌ | self-hosted only |
+| stdio (Claude Code, Claude Desktop, Cursor, ...) | ✅ | |
+| HTTP transport | ❌ | planned |
+| Sign in with email and password | ✅ | a bot user is best |
+| Accounts with OAuth or magic link only | ❌ | give the bot user a password |
+
+When the agent writes a doc back with `replace` and leaves a marker or the board section in place, that block stays exactly as it was (at the new position). Taking a marker out removes the block, so `replace` is marked destructive for the client.
 
 <br>
 
@@ -145,15 +194,6 @@ npm pack                    # builds dist/ and the .tgz that npm would publish
 Release: automatic. Every push to `main` that changes the package (`src/`, `package.json`, `README.md`, ...) runs the `Publish` workflow: checks, raises the patch version, adds a `CHANGELOG.md` entry from the commit subjects, commits and tags `v<version>`, publishes to npm through trusted publishing (no token) and makes a GitHub release. Put `#minor` or `#major` in the commit message for a bigger step, `[skip release]` to skip it, or run the workflow by hand and pick the part. The server reads its version from `package.json`, nothing else to bump.
 
 Code layout: `src/types` (plain types), `src/domain` (Markdown and board rendering, no I/O), `src/infrastructure/affine` (HTTP session, sync socket, Yjs page/board/folder adapters), `src/application` (use cases, id or title resolution), `src/api/mcp-server.ts` (tools), `src/main.ts` (wiring). Style: `.editorconfig` and `eslint.config.js` (4 spaces, single quotes, Allman braces). Only erasable TypeScript, so Node runs the sources directly.
-
-<br>
-
-## Limits
-
-- One AFFiNE version range (see Requirements). AFFiNE's sync protocol is internal, not a public API
-- Boards are not created from Markdown, make the board in the editor, then the agent manages its cards
-- `search` reads docs one by one (max 300), fine for team workspaces, slow for huge ones
-- Edgeless (canvas) content is not read, only the document view
 
 <br>
 

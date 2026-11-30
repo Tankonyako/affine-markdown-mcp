@@ -8,3 +8,6 @@ dist/
 # Local dev helpers, not part of the package or the repo: bot setup, doc dumps, the Claude Code e2e run and demo recorder
 e2e/
 scripts/
+
+# Working notes, local only
+NOTES.md
