@@ -5,3 +5,4 @@ dist/
 !.env.example
 e2e/dummy-project/.mcp.json
 e2e/results/
+*.tgz

@@ -9,7 +9,7 @@ MCP server for **self-hosted [AFFiNE](https://affine.pro)**. Lets an AI agent (C
 
 It talks to AFFiNE the same way the web app does (Yjs over the sync socket), so changes show up live for everyone who has the doc open.
 
-![A doc and a Kanban board written through the MCP, as AFFiNE shows them](docs/affine-written-by-mcp.png)
+![A doc and a Kanban board written through the MCP, as AFFiNE shows them](https://raw.githubusercontent.com/Tankonyako/affine-markdown-mcp/main/docs/affine-written-by-mcp.png)
 
 *Everything on this page was written by the MCP: the Markdown (heading, bold, italic, todos, table, code) and the card moved to Complete with a new Author value.*
 
@@ -44,23 +44,33 @@ Set `AFFINE_READ_ONLY=true` to register only the reading tools.
 ## Requirements
 
 - AFFiNE server **0.20 to 0.27.4**, self-hosted (`GET /info` must say so). 0.27.5 changed the sync join protocol, the server refuses to start against it with a clear message instead of breaking silently
-- Node.js **22.18+** (runs the TypeScript directly, no build needed for local use)
+- Node.js **20.19+** for the npm package (22.18+ to run the sources from a clone)
 - an AFFiNE account for the agent, a separate bot user is best (see below)
 
 <br>
 
-## Setup
+## Install
+
+Nothing to install by hand, MCP clients start it with `npx`:
 
 ```bash
-git clone https://github.com/<you>/affine-markdown-mcp && cd affine-markdown-mcp
-npm ci
-cp .env.example .env    # fill in AFFINE_BASE_URL, AFFINE_EMAIL, AFFINE_PASSWORD, AFFINE_WORKSPACE_ID
-node scripts/mcp-check.ts tree '{}'
+npx -y affine-markdown-mcp
 ```
+
+It reads its settings from environment variables:
+
+| Variable | Needed | Meaning |
+|---|---|---|
+| `AFFINE_BASE_URL` | yes | your AFFiNE, `https://affine.example.com` (plain http only for localhost) |
+| `AFFINE_EMAIL` | yes | account the agent signs in as |
+| `AFFINE_PASSWORD` | yes | its password |
+| `AFFINE_WORKSPACE_ID` | no | default workspace, the id from `/workspace/<id>/...`. Without it tools take a workspace name |
+| `AFFINE_READ_ONLY` | no | `true` = only the reading tools |
 
 **Bot user (recommended).** Edits then show up as the bot, and your own password stays out of config. On an instance where sign up is closed, an admin can make one with
 
 ```bash
+git clone https://github.com/Tankonyako/affine-markdown-mcp && cd affine-markdown-mcp && npm ci
 AFFINE_BASE_URL=https://affine.example.com AFFINE_ADMIN_EMAIL=you@example.com AFFINE_ADMIN_PASSWORD=... \
   node scripts/setup-bot.ts --workspace-name "My workspace" --bot claude@example.com
 ```
@@ -77,17 +87,17 @@ claude mcp add affine \
   --env AFFINE_EMAIL=claude@example.com \
   --env AFFINE_PASSWORD=... \
   --env AFFINE_WORKSPACE_ID=<workspace id> \
-  -- node /path/to/affine-markdown-mcp/src/main.ts
+  -- npx -y affine-markdown-mcp
 ```
 
-or in a project `.mcp.json` (values come from your environment, nothing secret in the file)
+or in a project `.mcp.json` (values come from your environment, nothing secret in the file). Claude Desktop, Cursor and other clients take the same `command` / `args` / `env` block
 
 ```json
 {
     "mcpServers": {
         "affine": {
-            "command": "node",
-            "args": ["/path/to/affine-markdown-mcp/src/main.ts"],
+            "command": "npx",
+            "args": ["-y", "affine-markdown-mcp"],
             "env": {
                 "AFFINE_BASE_URL": "${AFFINE_BASE_URL}",
                 "AFFINE_EMAIL": "${AFFINE_EMAIL}",
@@ -123,14 +133,21 @@ Blocks Markdown cannot show (images, embeds, attachments) are read as a marker `
 
 ## Development
 
+Node 22.18+ runs the TypeScript sources directly (the npm package is plain JS and runs on Node 20.19+).
+
 ```bash
+npm ci
+cp .env.example .env        # bot login, see above
+node scripts/mcp-check.ts tree '{}' read_board '{"doc":"Sprint"}'
 npm test                    # unit tests, no network (node:test)
 npm run test:integration    # real server against AFFINE_TEST_WORKSPACE_ID, writes and trashes docs there
 npm run typecheck
 npm run lint
 node e2e/run-claude-check.ts   # a real Claude Code run in e2e/dummy-project, then checks AFFiNE (uses your Claude login)
-npm run build               # dist/ for publishing
+npm pack                    # builds dist/ and the .tgz that npm would publish
 ```
+
+Release: bump `version` in `package.json` and `SERVER_VERSION` in `src/api/mcp-server.ts` (a unit test checks they match), add a `CHANGELOG.md` entry, then either `npm publish` (runs typecheck, lint, tests and the build first) or publish a GitHub release `v<version>`, the `Publish` workflow then publishes with provenance (needs the `NPM_TOKEN` repo secret).
 
 Code layout: `src/types` (plain types), `src/domain` (Markdown and board rendering, no I/O), `src/infrastructure/affine` (HTTP session, sync socket, Yjs page/board/folder adapters), `src/application` (use cases, id or title resolution), `src/api/mcp-server.ts` (tools), `src/main.ts` (wiring). Style: `.editorconfig` and `eslint.config.js` (4 spaces, single quotes, Allman braces). Only erasable TypeScript, so Node runs the sources directly.
 

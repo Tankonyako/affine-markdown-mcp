@@ -1,0 +1,39 @@
+# Type check, lint, unit tests and a package build on every push and pull request.
+# Integration tests need a real AFFiNE and stay local (npm run test:integration)
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+      - name: Package builds and starts
+        run: |
+          npm pack
+          mkdir /tmp/try && cd /tmp/try && npm init -y >/dev/null
+          npm install "$GITHUB_WORKSPACE"/affine-markdown-mcp-*.tgz
+          # Without settings it must stop with a clear message, which shows the bin runs
+          ! npx affine-markdown-mcp 2> err.txt
+          grep -q 'Missing environment variables' err.txt

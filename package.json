@@ -3,14 +3,25 @@
     "version": "0.1.0",
     "description": "MCP server for self-hosted AFFiNE: read and write docs as Markdown, see the folder tree, manage Kanban boards.",
     "license": "MIT",
+    "author": "Bandy (https://bandy.sh)",
+    "homepage": "https://github.com/Tankonyako/affine-markdown-mcp#readme",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Tankonyako/affine-markdown-mcp.git"
+    },
+    "bugs": {
+        "url": "https://github.com/Tankonyako/affine-markdown-mcp/issues"
+    },
     "type": "module",
     "keywords": [
         "affine",
         "mcp",
+        "mcp-server",
         "model-context-protocol",
         "kanban",
         "markdown",
-        "claude"
+        "claude",
+        "ai-agent"
     ],
     "bin": {
         "affine-markdown-mcp": "dist/main.js"
@@ -18,20 +29,44 @@
     "files": [
         "dist",
         "README.md",
+        "CHANGELOG.md",
         "LICENSE"
     ],
     "engines": {
-        "node": ">=22.18.0"
+        "node": ">=20.19.0"
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "scripts": {
         "start": "node src/main.ts",
-        "build": "tsc -p tsconfig.build.json",
+        "build": "node scripts/clean-dist.ts && tsc -p tsconfig.build.json",
         "typecheck": "tsc -p tsconfig.json",
-        "lint": "eslint src test scripts",
+        "lint": "eslint src test scripts e2e",
         "test": "node --test \"test/unit/**/*.test.ts\"",
         "test:integration": "node --test --test-concurrency=1 \"test/integration/**/*.test.ts\"",
+        "test:e2e": "node e2e/run-claude-check.ts",
         "setup:bot": "node scripts/setup-bot.ts",
         "dump": "node scripts/dump-doc.ts",
-        "prepublishOnly": "npm run typecheck && npm test && npm run build"
+        "prepack": "npm run build",
+        "prepublishOnly": "npm run typecheck && npm run lint && npm test"
+    },
+    "dependencies": {
+        "@modelcontextprotocol/sdk": "1.32.2",
+        "mdast-util-from-markdown": "2.1.0",
+        "mdast-util-gfm": "3.1.0",
+        "micromark-extension-gfm": "3.0.0",
+        "socket.io-client": "4.8.4",
+        "yjs": "13.6.33",
+        "zod": "4.6.7"
+    },
+    "devDependencies": {
+        "@eslint/js": "10.0.1",
+        "@stylistic/eslint-plugin": "6.0.1",
+        "@types/mdast": "4.0.4",
+        "@types/node": "26.6.11",
+        "eslint": "10.16.0",
+        "typescript": "6.0.3",
+        "typescript-eslint": "8.74.0"
     }
 }

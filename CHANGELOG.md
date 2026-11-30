@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0 (2026-12-01)
+
+First release.
+
+- 15 tools: `list_workspaces`, `tree`, `search`, `read_doc`, `write_doc`, `create_doc`, `trash_doc`, `create_folder`, `move_doc`, `list_boards`, `read_board`, `add_card`, `update_card`, `move_card`, `delete_card`
+- Docs as Markdown both ways: headings, formatting, links, doc mentions, lists, todos, quotes, code, dividers, tables
+- Keep markers so a rewrite keeps boards, images and other blocks Markdown cannot show
+- Kanban cards by title or id, lanes by name, new select values added on the fly
+- Read only mode (`AFFINE_READ_ONLY=true`)
+- Works with self-hosted AFFiNE up to 0.27.4, refuses newer servers with a clear message
