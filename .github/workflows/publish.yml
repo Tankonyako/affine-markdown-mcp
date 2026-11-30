@@ -1,33 +1,138 @@
-# Publishes to npm when a GitHub release is published (tag like v0.1.0).
-# Needs the repo secret NPM_TOKEN (npm automation token), or npm trusted publishing set up for this repo.
-# --provenance links the package to this workflow run on npmjs.com
+# Releases to npm on every push to main that changes what goes into the package:
+# checks, raises the version, commits and tags it, publishes, then makes a GitHub release.
+# Version part: patch by default, #minor or #major in the commit message, or pick it when running the workflow by hand.
+# A version raised by hand in package.json above the npm one is published as it is.
+# [skip release] in the commit message skips the run.
+# No token: npm trusted publishing (OIDC) is set up on npmjs.com for this file name, keep it publish.yml
 name: Publish
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.build.json'
+      - 'README.md'
+      - 'LICENSE'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version part to raise
+        type: choice
+        options: [patch, minor, major]
+        default: patch
 
 permissions:
-  contents: read
+  contents: write
   id-token: write
+
+# One release at a time. A queued run checks out the newest main, so it sees the version commit of the run before it
+concurrency:
+  group: publish
+  cancel-in-progress: false
 
 jobs:
   publish:
+    if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
 
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
           cache: npm
 
+      # Trusted publishing needs npm 11.5.1 or newer
+      - run: npm install -g npm@11
+
       - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
 
-      - name: Tag matches package version
-        run: test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
-
-      - run: npm publish --provenance --access public
+      - name: Raise version
+        id: version
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          BUMP_INPUT: ${{ inputs.bump }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          published=$(npm view affine-markdown-mcp version 2>/dev/null || echo 0.0.0)
+          current=$(node -p "require('./package.json').version")
+          higher=$(node -e '
+            const [a, b] = process.argv.slice(1).map((v) => v.split(".").map(Number));
+            const diff = a.map((n, i) => n - b[i]).find((d) => d !== 0) ?? 0;
+            console.log(diff > 0 ? "yes" : "no");
+          ' "$current" "$published")
+
+          if [ "$higher" = "yes" ]; then
+            echo "package.json $current is above npm $published, publishing it as it is"
+          else
+            bump="${BUMP_INPUT:-patch}"
+            case "$MESSAGE" in
+              *'#major'*) bump=major ;;
+              *'#minor'*) bump=minor ;;
+            esac
+            # Start from the npm version in case package.json fell behind
+            npm version "$published" --no-git-tag-version --allow-same-version >/dev/null
+            npm version "$bump" --no-git-tag-version >/dev/null
+          fi
+
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Releasing $version (npm has $published)"
+
+      - name: Changelog entry
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # An entry written by hand wins
+          if grep -q "^## $VERSION " CHANGELOG.md; then
+            exit 0
+          fi
+
+          last=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          range=${last:+$last..}HEAD
+          git log "$range" --no-merges --format='- %s' | grep -v -e '^- Release ' -e '\[skip' > /tmp/changes.md || true
+          if [ ! -s /tmp/changes.md ]; then
+            echo '- Maintenance release' > /tmp/changes.md
+          fi
+
+          {
+            echo '# Changelog'
+            echo
+            echo "## $VERSION ($(date -u +%Y-%m-%d))"
+            echo
+            cat /tmp/changes.md
+            tail -n +2 CHANGELOG.md
+          } > /tmp/CHANGELOG.md
+          mv /tmp/CHANGELOG.md CHANGELOG.md
+
+      # Pushed before publishing: if main moved meanwhile the push fails and nothing is published.
+      # If publishing fails after it, the next run publishes this version as it is (it is above npm)
+      - name: Commit and tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json package-lock.json CHANGELOG.md
+          git diff --cached --quiet || git commit -m "Release $VERSION [skip release]"
+          git tag "v$VERSION"
+          git push --atomic origin HEAD:main "v$VERSION"
+
+      # prepublishOnly checks again and prepack builds dist/
+      - run: npm publish --access public
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="## $VERSION " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > /tmp/notes.md
+          gh release create "v$VERSION" --title "v$VERSION" --notes-file /tmp/notes.md

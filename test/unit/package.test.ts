@@ -9,6 +9,7 @@ describe('package', () =>
     {
         const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')) as { name: string; version: string };
         assert.equal(SERVER_NAME, pkg.name);
-        assert.equal(SERVER_VERSION, pkg.version, 'bump SERVER_VERSION in src/api/mcp-server.ts with the package version');
+        assert.equal(SERVER_VERSION, pkg.version);
+        assert.match(SERVER_VERSION, /^\d+\.\d+\.\d+$/, 'the release workflow bumps a plain x.y.z version');
     });
 });

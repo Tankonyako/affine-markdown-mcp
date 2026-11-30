@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
@@ -18,8 +19,12 @@ import { formatValue } from '../domain/board/board-render.ts';
 import type { Board } from '../types/board.types.ts';
 import { AffineToolError } from '../types/result.types.ts';
 
-export const SERVER_NAME = 'affine-markdown-mcp';
-export const SERVER_VERSION = '0.1.0';
+/* package.json is two folders up from both src/api and dist/api, so the sources and the npm package read the same file.
+   The release workflow bumps only package.json */
+const PACKAGE = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { name: string; version: string };
+
+export const SERVER_NAME = PACKAGE.name;
+export const SERVER_VERSION = PACKAGE.version;
 
 const INSTRUCTIONS = `AFFiNE workspace: docs as Markdown, a folder tree and Kanban boards.
 - Start with tree to see folders and docs. Docs and folders can be named by id or by title.

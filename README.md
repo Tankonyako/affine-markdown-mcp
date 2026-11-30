@@ -11,7 +11,7 @@ It talks to AFFiNE the same way the web app does (Yjs over the sync socket), so 
 
 ![Claude Code moves a card, adds one and writes a doc through the MCP while AFFiNE updates live](https://raw.githubusercontent.com/Tankonyako/affine-markdown-mcp/main/docs/demo/affine-mcp-demo.gif)
 
-*Left: Claude Code gets one sentence of task and uses the MCP. Right: the AFFiNE board and the new doc update live. [MP4 version](https://raw.githubusercontent.com/Tankonyako/affine-markdown-mcp/main/docs/demo/affine-mcp-demo.mp4), recorded with `node e2e/demo/record-demo.ts`.*
+*Left: Claude Code gets one sentence of task and uses the MCP. Right: the AFFiNE board and the new doc update live. [MP4 version](https://raw.githubusercontent.com/Tankonyako/affine-markdown-mcp/main/docs/demo/affine-mcp-demo.mp4).*
 
 ![A doc and a Kanban board written through the MCP, as AFFiNE shows them](https://raw.githubusercontent.com/Tankonyako/affine-markdown-mcp/main/docs/affine-written-by-mcp.png)
 
@@ -142,7 +142,7 @@ npm run lint
 npm pack                    # builds dist/ and the .tgz that npm would publish
 ```
 
-Release: bump `version` in `package.json` and `SERVER_VERSION` in `src/api/mcp-server.ts` (a unit test checks they match), add a `CHANGELOG.md` entry, then either `npm publish` (runs typecheck, lint, tests and the build first) or publish a GitHub release `v<version>`, the `Publish` workflow then publishes with provenance (needs the `NPM_TOKEN` repo secret).
+Release: automatic. Every push to `main` that changes the package (`src/`, `package.json`, `README.md`, ...) runs the `Publish` workflow: checks, raises the patch version, adds a `CHANGELOG.md` entry from the commit subjects, commits and tags `v<version>`, publishes to npm through trusted publishing (no token) and makes a GitHub release. Put `#minor` or `#major` in the commit message for a bigger step, `[skip release]` to skip it, or run the workflow by hand and pick the part. The server reads its version from `package.json`, nothing else to bump.
 
 Code layout: `src/types` (plain types), `src/domain` (Markdown and board rendering, no I/O), `src/infrastructure/affine` (HTTP session, sync socket, Yjs page/board/folder adapters), `src/application` (use cases, id or title resolution), `src/api/mcp-server.ts` (tools), `src/main.ts` (wiring). Style: `.editorconfig` and `eslint.config.js` (4 spaces, single quotes, Allman braces). Only erasable TypeScript, so Node runs the sources directly.
 
