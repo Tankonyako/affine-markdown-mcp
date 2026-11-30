@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 (2026-11-30)
+
+- README: what is supported, with marks
+
 ## 0.1.2 (2026-11-30)
 
 - Demo video cut in Remotion: title, cropped panels, sped up, URLs blurred

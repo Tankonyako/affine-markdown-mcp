@@ -1,6 +1,6 @@
 {
     "name": "affine-markdown-mcp",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "description": "MCP server for self-hosted AFFiNE: read and write docs as Markdown, see the folder tree, manage Kanban boards.",
     "license": "MIT",
     "author": "Bandy (https://bandy.sh)",
