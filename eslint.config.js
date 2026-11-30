@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint';
 
 // Same rules as .editorconfig: 4 spaces, single quotes, semicolons, Allman braces, always braces
 export default defineConfig(
-    { ignores: ['dist', 'node_modules', 'e2e/results'] },
+    { ignores: ['dist', 'node_modules', 'e2e', 'scripts', 'video'] },
     js.configs.recommended,
     tseslint.configs.recommended,
     {

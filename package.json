@@ -40,14 +40,12 @@
     },
     "scripts": {
         "start": "node src/main.ts",
-        "build": "node scripts/clean-dist.ts && tsc -p tsconfig.build.json",
+        "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+        "build": "npm run clean && tsc -p tsconfig.build.json",
         "typecheck": "tsc -p tsconfig.json",
-        "lint": "eslint src test scripts e2e",
+        "lint": "eslint src test",
         "test": "node --test \"test/unit/**/*.test.ts\"",
         "test:integration": "node --test --test-concurrency=1 \"test/integration/**/*.test.ts\"",
-        "test:e2e": "node e2e/run-claude-check.ts",
-        "setup:bot": "node scripts/setup-bot.ts",
-        "dump": "node scripts/dump-doc.ts",
         "prepack": "npm run build",
         "prepublishOnly": "npm run typecheck && npm run lint && npm test"
     },
@@ -66,7 +64,6 @@
         "@types/mdast": "4.0.4",
         "@types/node": "26.6.11",
         "eslint": "10.16.0",
-        "puppeteer-core": "25.19.0",
         "typescript": "6.0.3",
         "typescript-eslint": "8.74.0"
     }

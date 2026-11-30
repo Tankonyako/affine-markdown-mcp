@@ -71,15 +71,7 @@ It reads its settings from environment variables:
 | `AFFINE_WORKSPACE_ID` | no | default workspace, the id from `/workspace/<id>/...`. Without it tools take a workspace name |
 | `AFFINE_READ_ONLY` | no | `true` = only the reading tools |
 
-**Bot user (recommended).** Edits then show up as the bot, and your own password stays out of config. On an instance where sign up is closed, an admin can make one with
-
-```bash
-git clone https://github.com/Tankonyako/affine-markdown-mcp && cd affine-markdown-mcp && npm ci
-AFFINE_BASE_URL=https://affine.example.com AFFINE_ADMIN_EMAIL=you@example.com AFFINE_ADMIN_PASSWORD=... \
-  node scripts/setup-bot.ts --workspace-name "My workspace" --bot claude@example.com
-```
-
-It creates the user with a random password, invites it into the workspace as a collaborator, makes a separate **"MCP test"** workspace for the integration tests and writes everything into `.env`. The password is only in `.env`.
+**Bot user (recommended).** Edits then show up as the bot, and your own password stays out of config. In the AFFiNE admin panel (`/admin`, Accounts) create a user such as `claude@example.com` with a long random password, then invite it to your workspace from Settings > Members and accept the invite once as that user. A collaborator is enough for everything the tools do.
 
 <br>
 
@@ -142,12 +134,11 @@ Node 22.18+ runs the TypeScript sources directly (the npm package is plain JS an
 ```bash
 npm ci
 cp .env.example .env        # bot login, see above
-node scripts/mcp-check.ts tree '{}' read_board '{"doc":"Sprint"}'
+npm start                   # the server on stdio, for an MCP client or the MCP Inspector
 npm test                    # unit tests, no network (node:test)
-npm run test:integration    # real server against AFFINE_TEST_WORKSPACE_ID, writes and trashes docs there
+npm run test:integration    # real server against AFFINE_TEST_WORKSPACE_ID (a throwaway workspace), writes and trashes docs there
 npm run typecheck
 npm run lint
-node e2e/run-claude-check.ts   # a real Claude Code run in e2e/dummy-project, then checks AFFiNE (uses your Claude login)
 npm pack                    # builds dist/ and the .tgz that npm would publish
 ```
 

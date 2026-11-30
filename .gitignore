@@ -3,6 +3,8 @@ dist/
 .env
 .env.*
 !.env.example
-e2e/dummy-project/.mcp.json
-e2e/results/
 *.tgz
+
+# Local dev helpers, not part of the package or the repo: bot setup, doc dumps, the Claude Code e2e run and demo recorder
+e2e/
+scripts/
