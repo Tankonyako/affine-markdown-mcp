@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4 (2026-11-30)
+
+- README media by relative path, so it shows in a private repo too
+
 ## 0.1.3 (2026-11-30)
 
 - README: what is supported, with marks
