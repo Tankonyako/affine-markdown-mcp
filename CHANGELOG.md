@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 (2026-11-30)
+
+- Full Kanban: create, edit and delete boards, card order and descriptions
+
 ## 0.1.5 (2026-11-30)
 
 - README media by full raw URL again, the repo is public and npm shows it
