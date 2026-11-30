@@ -98,7 +98,7 @@ jobs:
 
           last=$(git describe --tags --abbrev=0 2>/dev/null || true)
           range=${last:+$last..}HEAD
-          git log "$range" --no-merges --format='- %s' | grep -v -e '^- Release ' -e '\[skip' > /tmp/changes.md || true
+          git log "$range" --no-merges --format='- %s' | grep -v -e '^- Release [0-9]' -e '\[skip' > /tmp/changes.md || true
           if [ ! -s /tmp/changes.md ]; then
             echo '- Maintenance release' > /tmp/changes.md
           fi
