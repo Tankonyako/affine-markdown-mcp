@@ -10,7 +10,7 @@ export function boardToMarkdown(board: Board): string
     const fields = board.columns.filter((column) => column.type !== 'title');
     const header = ['Card', ...fields.map((column) => column.name), 'id'];
     const rows = board.cards.map((card) => [
-        card.title,
+        card.linkedDocId === undefined || card.title ? card.title : `[card doc](affine://${card.linkedDocId})`,
         ...fields.map((column) => formatValue(card.fields[column.name])),
         card.id,
     ]);
@@ -35,9 +35,8 @@ export function formatValue(value: FieldValue | undefined): string
     return Array.isArray(value) ? value.join(', ') : String(value);
 }
 
-// Lane names in board order, cards without a lane value go to "No <field>" like in AFFiNE
+// Lane names in board order, as the first Kanban view shows them
 export function boardLanes(board: Board): string[]
 {
-    const column = board.columns.find((candidate) => candidate.name === board.laneField);
-    return column?.options?.map((option) => option.value) ?? [];
+    return board.lanes.filter((lane) => !lane.hidden).map((lane) => lane.name);
 }

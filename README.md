@@ -4,7 +4,7 @@ MCP server for **self-hosted [AFFiNE](https://affine.pro)**. Lets an AI agent (C
 
 - see the **folder tree** like the sidebar
 - **read docs as Markdown** and **write Markdown** back (append or replace)
-- manage **Kanban boards**: add cards, move them between lanes, change fields, delete
+- run **Kanban boards** fully: create boards, edit lanes, fields and views, add and move cards, put them in order, give them a Markdown description
 - create docs and folders, move docs, trash and restore
 
 It talks to AFFiNE the same way the web app does (Yjs over the sync socket), so changes show up live for everyone who has the doc open.
@@ -33,10 +33,14 @@ It talks to AFFiNE the same way the web app does (Yjs over the sync socket), so 
 | `create_folder` | sidebar folder, at the top or inside another |
 | `move_doc` | put a doc into a folder |
 | `list_boards` | Kanban boards in a doc or the whole workspace, with lanes |
-| `read_board` | cards grouped by lane, with their fields |
-| `add_card` | new card with fields, `{"Status": "In Progress", "Author": "Yurii"}` |
-| `update_card` | change a card title or fields |
-| `move_card` | move a card to another lane |
+| `read_board` | cards lane by lane in board order, with fields and views |
+| `get_card` | one card with its fields and its description as Markdown |
+| `create_board` | new board in a doc: lanes (with colors), fields, optional Table view |
+| `edit_board` | rename; add, rename, delete fields; add, rename, recolor, reorder, delete lanes; add a Kanban or Table view |
+| `delete_board` | remove a board and its cards |
+| `add_card` | new card with fields `{"Status": "In Progress", "Author": "Yurii"}`, a Markdown description and a place in the lane |
+| `update_card` | change a card title, fields, description or place |
+| `move_card` | move a card to another lane, optionally to the top, bottom, before or after a card |
 | `delete_card` | remove a card |
 
 Docs, folders, boards and cards can be named by **id or by title**, so the agent can just say `move_card {"doc": "Sprint", "card": "Fix login", "lane": "Done"}`. A new select value (status, author) is added to the board automatically.
@@ -128,7 +132,7 @@ A line in the project's `CLAUDE.md` helps the agent use it, for example *"Tasks 
 | Dividers | `---` | ✅ | ✅ | |
 | Tables | GFM table | ✅ | ✅ | AFFiNE table block |
 | Links to other docs (`@` mention) | `[Title](affine://<docId>)` | ✅ | ✅ | |
-| Kanban board (database block) | `<!-- board:... -->` section | ⚠️ | ⚠️ | read as a table, kept as it is on `replace`, cards change only through the board tools |
+| Kanban board (database block) | `<!-- board:... -->` section | ⚠️ | ⚠️ | read as a table, kept as it is on `replace`, made and changed with the board tools |
 | Images, attachments, embeds, bookmarks, callouts, LaTeX and other blocks | `<!-- affine:block <id> <type> -->` | ⚠️ | ⚠️ | read as a marker, kept in place on `replace` while the marker stays, new ones cannot be added |
 | Edgeless (canvas) content | | ❌ | ❌ | only the document view |
 | Doc properties (Info), comments | | ❌ | ❌ | |
@@ -138,11 +142,19 @@ A line in the project's `CLAUDE.md` helps the agent use it, for example *"Tasks 
 | Feature | | Note |
 |---|:-:|---|
 | Find boards in a doc or the whole workspace, with lanes | ✅ | `list_boards` |
-| Read cards grouped by lane, with fields | ✅ | `read_board` |
+| Read cards lane by lane in the order the board shows them | ✅ | `read_board`, lane order and card order as in the editor |
+| Create a board with lanes, lane colors and fields | ✅ | `create_board`, added at the end of a doc |
+| Rename a board, delete a board | ✅ | `edit_board`, `delete_board` |
+| Add, rename, delete fields | ✅ | the field that holds the lanes cannot be deleted |
+| Add, rename, recolor, reorder, delete lanes | ✅ | a lane with cards is deleted only with `moveTo` |
+| Kanban and Table views | ✅ | add a Table view or a second Kanban grouped by another select |
 | Add, rename, move, delete cards | ✅ | by card title or id |
-| Fields: select, multi-select, text, number, checkbox, date | ✅ | new select values (a new status, a new author) are added to the board |
-| Other field types (link, progress, ...) | ⚠️ | read as stored, written as plain text |
-| Create a board or change its columns and views | ❌ | make the board in the editor, then the agent manages its cards |
+| Card order inside a lane | ✅ | top, bottom, before or after a card |
+| Card description (what opens when you click a card) | ✅ | Markdown, kept in a doc linked from the card, the way the AFFiNE editor does it |
+| Fields: select, multi-select, text, number, checkbox, date, link, progress | ✅ | new select values (a new status, a new author) are added to the board |
+| Other field types (member, created time, attachments, ...) | ⚠️ | read as stored, not created |
+| Filters, sorting, hidden fields of a view | ❌ | set them in the editor, they are kept |
+| Calendar and other view types | ❌ | |
 
 **Workspace**
 

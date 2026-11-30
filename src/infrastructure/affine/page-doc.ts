@@ -36,13 +36,17 @@ export function readPage(doc: Y.Doc, docId: string): PageContent
 
     for (const note of documentNotes(blocks, page))
     {
-        for (const childId of childIds(note))
-        {
-            out.push(...readBlock(doc, docId, blocks, childId));
-        }
+        out.push(...readChildren(doc, docId, note));
     }
 
     return { title: plainText(page.get('prop:title')), blocks: out };
+}
+
+// Child blocks of a note, or of a board card (its description) as Markdown blocks
+export function readChildren(doc: Y.Doc, docId: string, parent: BlockMap): DocBlock[]
+{
+    const blocks = blocksOf(doc);
+    return childIds(parent).flatMap((childId) => readBlock(doc, docId, blocks, childId));
 }
 
 function readBlock(doc: Y.Doc, docId: string, blocks: Y.Map<BlockMap>, id: string): DocBlock[]
@@ -148,8 +152,26 @@ export function writePage(doc: Y.Doc, content: DocBlock[], mode: WriteMode): { k
     }
 
     const note = documentNotes(blocks, page)[0] ?? createNote(blocks, page);
-    const noteChildren = note.get('sys:children') as Y.Array<string>;
-    const existing = new Set(noteChildren.toArray());
+    return writeChildren(doc, note, content, mode, true);
+}
+
+/*
+ * Writes Markdown blocks as children of a note or a board card. keepOne leaves one empty
+ * paragraph when the result is empty, a note without blocks shows no place to type
+ */
+export function writeChildren(doc: Y.Doc, parent: BlockMap, content: DocBlock[], mode: WriteMode,
+    keepOne: boolean): { kept: number; missingKeeps: string[] }
+{
+    const blocks = blocksOf(doc);
+    let children = parent.get('sys:children') as Y.Array<string> | undefined;
+
+    if (children === undefined)
+    {
+        children = new Y.Array<string>();
+        parent.set('sys:children', children);
+    }
+
+    const existing = new Set(children.toArray());
     const missingKeeps: string[] = [];
     const nextIds: string[] = [];
     let kept = 0;
@@ -182,7 +204,7 @@ export function writePage(doc: Y.Doc, content: DocBlock[], mode: WriteMode): { k
 
     if (mode === 'append')
     {
-        noteChildren.push(nextIds);
+        children.push(nextIds);
         return { kept, missingKeeps };
     }
 
@@ -191,8 +213,14 @@ export function writePage(doc: Y.Doc, content: DocBlock[], mode: WriteMode): { k
         deleteBlockTree(blocks, oldId);
     }
 
-    noteChildren.delete(0, noteChildren.length);
-    noteChildren.push(nextIds.length > 0 ? nextIds : [createBlock(blocks, { kind: 'paragraph', type: 'text', text: [] })!]);
+    children.delete(0, children.length);
+
+    if (nextIds.length === 0 && keepOne)
+    {
+        nextIds.push(createBlock(blocks, { kind: 'paragraph', type: 'text', text: [] })!);
+    }
+
+    children.push(nextIds);
     return { kept, missingKeeps };
 }
 
@@ -352,7 +380,7 @@ export function orderKeys(count: number): string[]
     return keys;
 }
 
-function newBlock(id: string, flavour: string, version: number): BlockMap
+export function newBlock(id: string, flavour: string, version: number): BlockMap
 {
     const block = new Y.Map<unknown>();
     block.set('sys:id', id);
@@ -369,7 +397,7 @@ function arrayOf(ids: string[]): Y.Array<string>
     return array;
 }
 
-function deleteBlockTree(blocks: Y.Map<BlockMap>, id: string): void
+export function deleteBlockTree(blocks: Y.Map<BlockMap>, id: string): void
 {
     const block = blocks.get(id);
 
@@ -391,7 +419,7 @@ function childIds(block: BlockMap): string[]
     return (block.get('sys:children') as Y.Array<string> | undefined)?.toArray() ?? [];
 }
 
-function findByFlavour(blocks: Y.Map<BlockMap>, flavour: string): BlockMap | undefined
+export function findByFlavour(blocks: Y.Map<BlockMap>, flavour: string): BlockMap | undefined
 {
     for (const block of blocks.values())
     {
@@ -405,7 +433,7 @@ function findByFlavour(blocks: Y.Map<BlockMap>, flavour: string): BlockMap | und
 }
 
 // Notes shown in the document view, edgeless-only notes live on the canvas
-function documentNotes(blocks: Y.Map<BlockMap>, page: BlockMap): BlockMap[]
+export function documentNotes(blocks: Y.Map<BlockMap>, page: BlockMap): BlockMap[]
 {
     return childIds(page)
         .map((id) => blocks.get(id))
