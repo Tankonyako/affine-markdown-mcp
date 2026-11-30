@@ -11,7 +11,7 @@ It talks to AFFiNE the same way the web app does (Yjs over the sync socket), so 
 
 ![Claude Code moves a card, adds one and writes a doc through the MCP while AFFiNE updates live](https://raw.githubusercontent.com/Tankonyako/affine-markdown-mcp/main/docs/demo/affine-mcp-demo.gif)
 
-*Left: Claude Code gets one sentence of task and uses the MCP. Right: the AFFiNE board and the new doc update live. [MP4 version](https://raw.githubusercontent.com/Tankonyako/affine-markdown-mcp/main/docs/demo/affine-mcp-demo.mp4).*
+*Left: Claude Code gets one sentence of task and uses the MCP. Right: the AFFiNE board and the new doc update live. Sped up. [MP4 version](https://raw.githubusercontent.com/Tankonyako/affine-markdown-mcp/main/docs/demo/affine-mcp-demo.mp4).*
 
 ![A doc and a Kanban board written through the MCP, as AFFiNE shows them](https://raw.githubusercontent.com/Tankonyako/affine-markdown-mcp/main/docs/affine-written-by-mcp.png)
 
