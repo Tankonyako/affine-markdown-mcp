@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 (2026-12-01)
+
+- Images: upload from Markdown, doc and card icons, doc covers, workspace logo #minor
+
 ## 0.2.0 (2026-11-30)
 
 - Full Kanban: create, edit and delete boards, card order and descriptions
