@@ -237,6 +237,28 @@ async function setCardDescription(ctx: AffineContext, resolved: ResolvedBoard, c
     await ctx.store.touchDoc(resolved.workspaceId, resolved.docId, {});
 }
 
+/*
+ * The doc behind a card. The card title shows that doc's icon, so an icon for a card is set on it. A card without
+ * one gets an empty linked doc, like "create a linked doc" in the editor
+ */
+export async function cardDoc(ctx: AffineContext, target: BoardTarget,
+    cardRef: string): Promise<{ workspaceId: string; docId: string; cardId: string; created: boolean }>
+{
+    const resolved = await resolveBoard(ctx, target);
+    const { board } = await getBoard(ctx, target);
+    const card = board.cards.find((candidate) => candidate.id === findCard(board, cardRef))!;
+
+    if (card.linkedDocId !== undefined)
+    {
+        return { workspaceId: resolved.workspaceId, docId: card.linkedDocId, cardId: card.id, created: false };
+    }
+
+    const created = await createDoc(ctx, resolved.workspaceId, card.title, '', undefined);
+    await ctx.sync.change(resolved.workspaceId, resolved.docId, (doc) => linkCardToDoc(doc, resolved.blockId, card.id, created.id));
+    await ctx.store.touchDoc(resolved.workspaceId, resolved.docId, {});
+    return { workspaceId: resolved.workspaceId, docId: created.id, cardId: card.id, created: true };
+}
+
 // One card with its fields and the text inside it as Markdown
 export async function getBoardCard(ctx: AffineContext, target: BoardTarget,
     cardRef: string): Promise<{ card: BoardCard; lane: string | undefined; description: string; docUrl: string | undefined }>

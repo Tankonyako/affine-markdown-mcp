@@ -6,6 +6,7 @@ import { listWorkspaces } from '../application/affine-context.ts';
 import { createDoc, createFolder, moveDoc, readDoc, trashDoc, writeDoc } from '../application/doc.use-cases.ts';
 import { searchDocs, treeToText, workspaceTree } from '../application/workspace.use-cases.ts';
 import { registerBoardTools } from './board-tools.ts';
+import { registerImageTools } from './image-tools.ts';
 import { DESTRUCTIVE, json, READ, run, text, WRITE } from './tool-result.ts';
 
 /* package.json is two folders up from both src/api and dist/api, so the sources and the npm package read the same file.
@@ -20,7 +21,8 @@ const INSTRUCTIONS = `AFFiNE workspace: docs as Markdown, a folder tree and Kanb
 - read_doc gives Markdown. Boards and blocks Markdown cannot show (images, embeds) appear as <!-- board:... --> / <!-- affine:block ... --> markers. Keep those markers when you write the doc back with mode "replace", they keep the board or block in place. Removing a marker removes that block.
 - Boards: read_board shows cards lane by lane in board order, get_card adds the Markdown inside a card. Change cards only with add_card, update_card, move_card, delete_card. move_card sets the lane field (usually Status) and can place the card (top, bottom, before or after a card). New select values (a new status or author) are added to the board automatically.
 - create_board adds a Kanban board to a doc. edit_board changes its fields, lanes (add, rename, recolor, reorder, delete with moveTo) and views. delete_board removes it with its cards.
-- write_doc mode "append" adds to the end, "replace" rewrites the whole body.`;
+- write_doc mode "append" adds to the end, "replace" rewrites the whole body.
+- Images: in Markdown for create_doc, write_doc and card descriptions, a line with only ![caption](file path or URL) becomes an image block; the file is uploaded to the workspace (use <...> around paths with spaces). set_doc_icon (emoji or image, also for a card on a board), set_doc_cover and set_workspace_logo set pictures.`;
 
 const workspaceArg = z.string().optional().describe('Workspace id or name, leave out for the default workspace');
 const docArg = z.string().describe('Doc id or title');
@@ -113,6 +115,8 @@ export function createMcpServer(ctx: AffineContext, options: ServerOptions): Mcp
         inputSchema: { doc: docArg, folder: z.string().describe('Folder id or name'), workspace: workspaceArg },
         annotations: WRITE,
     }, ({ doc, folder, workspace }) => run(async () => json(await moveDoc(ctx, workspace, doc, folder))));
+
+    registerImageTools(server, ctx);
 
     return server;
 }

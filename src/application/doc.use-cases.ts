@@ -4,6 +4,7 @@ import { createPage, readPage, setPageTitle, type WriteMode, writePage } from '.
 import { newDocId } from '../infrastructure/affine/yjs-values.ts';
 import { AffineToolError } from '../types/result.types.ts';
 import { type AffineContext, docUrl, resolveDoc, resolveWorkspace } from './affine-context.ts';
+import { withUploadedImages } from './image-upload.ts';
 
 export interface DocText
 {
@@ -55,7 +56,7 @@ export async function writeDoc(ctx: AffineContext, workspaceRef: string | undefi
 {
     const workspaceId = await resolveWorkspace(ctx, workspaceRef);
     const meta = await resolveDoc(ctx, workspaceId, docRef);
-    const blocks = markdownToBlocks(markdown);
+    const blocks = await withUploadedImages(ctx, workspaceId, markdownToBlocks(markdown));
 
     const { changed, result } = await ctx.sync.change(workspaceId, meta.id, (doc) =>
     {
@@ -92,7 +93,7 @@ export async function createDoc(ctx: AffineContext, workspaceRef: string | undef
     const workspaceId = await resolveWorkspace(ctx, workspaceRef);
     const folderId = folderRef === undefined ? undefined : await resolveFolder(ctx, workspaceId, folderRef);
     const docId = newDocId();
-    const blocks = markdownToBlocks(markdown);
+    const blocks = await withUploadedImages(ctx, workspaceId, markdownToBlocks(markdown));
 
     await ctx.sync.change(workspaceId, docId, (doc) =>
     {

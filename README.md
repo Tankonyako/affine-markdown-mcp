@@ -6,6 +6,7 @@ MCP server for **self-hosted [AFFiNE](https://affine.pro)**. Lets an AI agent (C
 - **read docs as Markdown** and **write Markdown** back (append or replace)
 - run **Kanban boards** fully: create boards, edit lanes, fields and views, add and move cards, put them in order, give them a Markdown description
 - create docs and folders, move docs, trash and restore
+- **upload images**: pictures in Markdown, doc and card icons, doc covers, the workspace logo
 
 It talks to AFFiNE the same way the web app does (Yjs over the sync socket), so changes show up live for everyone who has the doc open.
 
@@ -42,6 +43,9 @@ It talks to AFFiNE the same way the web app does (Yjs over the sync socket), so 
 | `update_card` | change a card title, fields, description or place |
 | `move_card` | move a card to another lane, optionally to the top, bottom, before or after a card |
 | `delete_card` | remove a card |
+| `set_doc_icon` | icon of a doc, or of a card on a board: an emoji or an uploaded image |
+| `set_doc_cover` | cover image above the title of a doc |
+| `set_workspace_logo` | workspace avatar in the sidebar |
 
 Docs, folders, boards and cards can be named by **id or by title**, so the agent can just say `move_card {"doc": "Sprint", "card": "Fix login", "lane": "Done"}`. A new select value (status, author) is added to the board automatically.
 
@@ -133,7 +137,8 @@ A line in the project's `CLAUDE.md` helps the agent use it, for example *"Tasks 
 | Tables | GFM table | ✅ | ✅ | AFFiNE table block |
 | Links to other docs (`@` mention) | `[Title](affine://<docId>)` | ✅ | ✅ | |
 | Kanban board (database block) | `<!-- board:... -->` section | ⚠️ | ⚠️ | read as a table, kept as it is on `replace`, made and changed with the board tools |
-| Images, attachments, embeds, bookmarks, callouts, LaTeX and other blocks | `<!-- affine:block <id> <type> -->` | ⚠️ | ⚠️ | read as a marker, kept in place on `replace` while the marker stays, new ones cannot be added |
+| Images | `![caption](file path or URL)` on its own line | ⚠️ | ✅ | written: the file is uploaded and becomes an image block; read as a marker that keeps the image on `replace` |
+| Attachments, embeds, bookmarks, callouts, LaTeX and other blocks | `<!-- affine:block <id> <type> -->` | ⚠️ | ⚠️ | read as a marker, kept in place on `replace` while the marker stays, new ones cannot be added |
 | Edgeless (canvas) content | | ❌ | ❌ | only the document view |
 | Doc properties (Info), comments | | ❌ | ❌ | |
 
@@ -150,7 +155,8 @@ A line in the project's `CLAUDE.md` helps the agent use it, for example *"Tasks 
 | Kanban and Table views | ✅ | add a Table view or a second Kanban grouped by another select |
 | Add, rename, move, delete cards | ✅ | by card title or id |
 | Card order inside a lane | ✅ | top, bottom, before or after a card |
-| Card description (what opens when you click a card) | ✅ | Markdown, kept in a doc linked from the card, the way the AFFiNE editor does it |
+| Card description (what opens when you click a card) | ✅ | Markdown with images, kept in a doc linked from the card, the way the AFFiNE editor does it |
+| Card icon (shown before the card title) | ✅ | `set_doc_icon` with `card`, emoji or image |
 | Fields: select, multi-select, text, number, checkbox, date, link, progress | ✅ | new select values (a new status, a new author) are added to the board |
 | Other field types (member, created time, attachments, ...) | ⚠️ | read as stored, not created |
 | Filters, sorting, hidden fields of a view | ❌ | set them in the editor, they are kept |
@@ -168,6 +174,10 @@ A line in the project's `CLAUDE.md` helps the agent use it, for example *"Tasks 
 | Trash and restore docs | ✅ | |
 | Delete a doc for good | ❌ | on purpose, empty the trash in AFFiNE |
 | Tags, collections | ❌ | |
+| Doc icons: emoji | ✅ | `set_doc_icon`, shows everywhere |
+| Doc icons: image | ⚠️ | stored like AFFiNE stores them, but upstream AFFiNE 0.27 shows only emoji and icon-set icons |
+| Doc covers | ⚠️ | stored in the doc list (`headerImage`), upstream AFFiNE 0.27 has no cover UI |
+| Workspace logo | ✅ | `set_workspace_logo`, same as Settings > Workspace |
 | Several workspaces | ✅ | by id or name, `AFFINE_WORKSPACE_ID` is the default |
 | Read only mode | ✅ | `AFFINE_READ_ONLY=true` |
 | Edits next to people working in the same doc | ✅ | changes merge through Yjs, nothing is overwritten whole |
@@ -183,6 +193,22 @@ A line in the project's `CLAUDE.md` helps the agent use it, for example *"Tasks 
 | HTTP transport | ❌ | planned |
 | Sign in with email and password | ✅ | a bot user is best |
 | Accounts with OAuth or magic link only | ❌ | give the bot user a password |
+
+### Images
+
+An image is given as a **local file path**, an **http(s) URL** or a **data: URL**; PNG, JPEG, GIF, WebP, AVIF, SVG, BMP and ICO, up to 20 MB. The type is checked from the file's first bytes, so nothing else is uploaded. Files go into the workspace blob storage under the same key the AFFiNE editor uses (SHA-256 of the bytes), so the same picture is stored once.
+
+```markdown
+Release screenshot:
+
+![The new board](./shots/board.png)
+
+![Logo](<C:/My Pictures/logo.png>)
+```
+
+A line with only images becomes image blocks; an image inside a sentence stays a link. Put `<...>` around paths with spaces. All images of a write are uploaded before the doc changes, so a missing file stops the write with nothing half written.
+
+Small image icons (up to 96 KB) are kept inside the icon as a data URL, bigger ones are uploaded and linked. A card's icon is the icon of the doc behind the card (its description); a card without one gets an empty linked doc, as the editor does.
 
 When the agent writes a doc back with `replace` and leaves a marker or the board section in place, that block stays exactly as it was (at the new position). Taking a marker out removes the block, so `replace` is marked destructive for the client.
 

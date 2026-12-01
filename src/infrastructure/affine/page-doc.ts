@@ -317,6 +317,16 @@ function createBlock(blocks: Y.Map<BlockMap>, item: DocBlock): string | undefine
             block = newBlock(id, 'affine:table', 1);
             writeTable(block, item.rows);
             break;
+        case 'image':
+            if (item.sourceId === undefined)
+            {
+                // Not uploaded (the use case uploads before writing), an image block without a file shows nothing
+                return undefined;
+            }
+
+            block = newBlock(id, 'affine:image', 1);
+            writeImageProps(block, item.sourceId, item.caption, item.size);
+            break;
         default:
             // database / unknown / keep are never created from Markdown
             return undefined;
@@ -324,6 +334,23 @@ function createBlock(blocks: Y.Map<BlockMap>, item: DocBlock): string | undefine
 
     blocks.set(id, block);
     return id;
+}
+
+/*
+ * Same props the editor gives a dropped image (blocksuite ImageBlockSchema defaults). Width and height 0 =
+ * natural size, xywh and index only matter on the canvas
+ */
+function writeImageProps(block: BlockMap, sourceId: string, caption: string, size: number | undefined): void
+{
+    block.set('prop:sourceId', sourceId);
+    block.set('prop:caption', caption);
+    block.set('prop:width', 0);
+    block.set('prop:height', 0);
+    block.set('prop:index', 'a0');
+    block.set('prop:xywh', '[0,0,0,0]');
+    block.set('prop:lockedBySelf', false);
+    block.set('prop:rotate', 0);
+    block.set('prop:size', size ?? -1);
 }
 
 function writeTable(block: BlockMap, rows: string[][]): void

@@ -6,6 +6,8 @@ export interface DocMeta
     updatedDate: number | undefined;
     trash: boolean;
     tags: string[];
+    // Blob key of the cover image (headerImage), when the doc has one
+    cover?: string;
 }
 
 // One record of the sidebar folders table (db$<workspace>$folders)

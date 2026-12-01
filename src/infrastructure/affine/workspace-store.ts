@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+import type { DocIcon } from '../../types/image.types.ts';
 import type { DocMeta, FolderNode } from '../../types/workspace.types.ts';
 import type { AffineSync } from './affine-sync.ts';
 
@@ -111,6 +112,97 @@ export class WorkspaceStore
         });
     }
 
+    // Cover = blob key in the doc list entry (headerImage), what the web app shows above the title
+    async setDocCover(workspaceId: string, docId: string, blobKey: string | null): Promise<void>
+    {
+        await this.sync.change(workspaceId, workspaceId, (root) =>
+        {
+            const entry = findPage(root, docId);
+
+            if (entry === undefined)
+            {
+                return;
+            }
+
+            if (blobKey === null)
+            {
+                entry.delete('headerImage');
+            }
+            else
+            {
+                entry.set('headerImage', blobKey);
+            }
+
+            entry.set('updatedDate', Date.now());
+        });
+    }
+
+    // Workspace logo = blob key in the root doc meta, what Settings > Workspace > avatar sets
+    async workspaceAvatar(workspaceId: string): Promise<string | undefined>
+    {
+        const root = await this.sync.loadDoc(workspaceId, workspaceId);
+        const avatar = root?.getMap('meta').get('avatar');
+        root?.destroy();
+        return typeof avatar === 'string' && avatar !== '' ? avatar : undefined;
+    }
+
+    async setWorkspaceAvatar(workspaceId: string, blobKey: string | null): Promise<void>
+    {
+        await this.sync.change(workspaceId, workspaceId, (root) =>
+        {
+            root.getMap('meta').set('avatar', blobKey ?? '');
+        });
+    }
+
+    // Doc icons live in a workspace table doc, db$<workspace>$explorerIcon, one map per `doc:<id>`
+    async docIcon(workspaceId: string, docId: string): Promise<DocIcon | null>
+    {
+        const doc = await this.sync.loadDoc(workspaceId, iconsDocId(workspaceId));
+
+        if (doc === null)
+        {
+            return null;
+        }
+
+        try
+        {
+            const record = doc.getMap(`doc:${docId}`);
+            const icon = record.get('icon');
+            return record.get(DELETED) === true || typeof icon !== 'object' || icon === null ? null : icon as DocIcon;
+        }
+        finally
+        {
+            doc.destroy();
+        }
+    }
+
+    async setDocIcon(workspaceId: string, docId: string, icon: DocIcon | null): Promise<void>
+    {
+        const id = `doc:${docId}`;
+
+        await this.sync.change(workspaceId, iconsDocId(workspaceId), (doc) =>
+        {
+            const record = doc.getMap(id);
+
+            if (icon === null)
+            {
+                // How the AFFiNE table store deletes a row: fields cleared, deleted flag set
+                for (const key of [...record.keys()])
+                {
+                    record.delete(key);
+                }
+
+                record.set('id', id);
+                record.set(DELETED, true);
+                return;
+            }
+
+            record.set('id', id);
+            record.set('icon', icon);
+            record.delete(DELETED);
+        }, true);
+    }
+
     async folderNodes(workspaceId: string): Promise<FolderNode[]>
     {
         const doc = await this.sync.loadDoc(workspaceId, foldersDocId(workspaceId));
@@ -199,6 +291,11 @@ export function foldersDocId(workspaceId: string): string
     return `db$${workspaceId}$folders`;
 }
 
+export function iconsDocId(workspaceId: string): string
+{
+    return `db$${workspaceId}$explorerIcon`;
+}
+
 function setRecord(doc: Y.Doc, node: FolderNode): void
 {
     const record = doc.getMap(node.id);
@@ -236,6 +333,7 @@ function findPage(root: Y.Doc, docId: string): Y.Map<unknown> | undefined
 function toDocMeta(page: Y.Map<unknown>): DocMeta
 {
     const tags = page.get('tags');
+    const cover = page.get('headerImage');
     return {
         id: String(page.get('id')),
         title: String(page.get('title') ?? ''),
@@ -243,5 +341,6 @@ function toDocMeta(page: Y.Map<unknown>): DocMeta
         updatedDate: page.get('updatedDate') as number | undefined,
         trash: page.get('trash') === true,
         tags: tags instanceof Y.Array ? tags.toArray().map(String) : [],
+        ...(typeof cover === 'string' && cover !== '' ? { cover } : {}),
     };
 }

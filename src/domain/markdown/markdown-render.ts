@@ -56,6 +56,8 @@ function renderBlock(block: DocBlock): string
             return '---';
         case 'table':
             return renderTable(block.rows);
+        case 'image':
+            return `![${block.caption}](${/[\s()]/.test(block.source) ? `<${block.source}>` : block.source})`;
         case 'database':
             return block.markdown;
         case 'unknown':

@@ -1,4 +1,4 @@
-import type { BlockContent, DefinitionContent, List, ListItem, RootContent, Table } from 'mdast';
+import type { BlockContent, DefinitionContent, List, ListItem, PhrasingContent, RootContent, Table } from 'mdast';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { gfm } from 'micromark-extension-gfm';
@@ -27,7 +27,7 @@ function convertNode(node: RootContent): DocBlock[]
         case 'heading':
             return [paragraph(`h${node.depth}` as ParagraphType, phrasingToSegments(node.children))];
         case 'paragraph':
-            return [paragraph('text', phrasingToSegments(node.children))];
+            return imageLine(node.children) ?? [paragraph('text', phrasingToSegments(node.children))];
         case 'blockquote':
             return node.children.flatMap(quoteBlocks);
         case 'list':
@@ -43,6 +43,24 @@ function convertNode(node: RootContent): DocBlock[]
         default:
             return [];
     }
+}
+
+/*
+ * A paragraph made only of images (and spaces or line breaks between them) becomes image blocks, like an
+ * image pasted on its own line in the editor. An image inside running text stays a link in that text
+ */
+function imageLine(children: PhrasingContent[]): DocBlock[] | undefined
+{
+    const images = children.filter((child) => child.type === 'image');
+    const onlyImages = children.every((child) => child.type === 'image' || child.type === 'break'
+        || (child.type === 'text' && child.value.trim() === ''));
+
+    if (images.length === 0 || !onlyImages)
+    {
+        return undefined;
+    }
+
+    return images.map((image) => ({ kind: 'image', source: image.url, caption: image.alt ?? '' }));
 }
 
 function htmlBlock(html: string): DocBlock

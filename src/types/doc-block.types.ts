@@ -54,6 +54,19 @@ export interface TableBlock
     rows: string[][];
 }
 
+/*
+ * A new image from Markdown (`![caption](source)` alone on its line). source is a file path, an http(s) URL or a
+ * data: URL; the use case uploads it and fills sourceId and size before the block is written
+ */
+export interface ImageBlock
+{
+    kind: 'image';
+    source: string;
+    caption: string;
+    sourceId?: string;
+    size?: number;
+}
+
 // A board (database block). Shown as a table on read, changed only through the board tools
 export interface DatabaseBlock
 {
@@ -83,6 +96,7 @@ export type DocBlock =
     | CodeBlock
     | DividerBlock
     | TableBlock
+    | ImageBlock
     | DatabaseBlock
     | UnknownBlock
     | KeepBlock;

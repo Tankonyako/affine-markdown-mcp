@@ -2,6 +2,8 @@ import type { AffineConfig } from '../../types/config.types.ts';
 import { AffineToolError } from '../../types/result.types.ts';
 
 const HTTP_TIMEOUT_MS = 15000;
+// A 20 MB image over a slow uplink
+const UPLOAD_TIMEOUT_MS = 120000;
 
 interface SessionCookies
 {
@@ -82,12 +84,53 @@ export class AffineHttp
         return answer.data;
     }
 
+    /*
+     * Stores a file in the workspace blob storage under the given key, the GraphQL multipart upload the AFFiNE
+     * web app uses (setBlob). The server keeps the file name as the key, so the key must be blobKey() of the bytes
+     */
+    async uploadBlob(workspaceId: string, key: string, data: Uint8Array, mime: string): Promise<void>
+    {
+        const send = (): Promise<{ data?: { setBlob: string }; message: string; unauthenticated: boolean }> =>
+        {
+            const form = new FormData();
+            form.append('operations', JSON.stringify({
+                query: 'mutation setBlob($workspaceId: String!, $blob: Upload!) { setBlob(workspaceId: $workspaceId, blob: $blob) }',
+                variables: { workspaceId, blob: null },
+            }));
+            form.append('map', JSON.stringify({ 0: ['variables.blob'] }));
+            form.append('0', new Blob([Buffer.from(data)], { type: mime }), key);
+            // Apollo refuses multipart requests without a preflight header (CSRF protection)
+            return this.post<{ setBlob: string }>(form, { 'apollo-require-preflight': 'true', 'x-operation-name': 'setBlob' },
+                UPLOAD_TIMEOUT_MS);
+        };
+
+        let answer = await send();
+
+        if (answer.unauthenticated)
+        {
+            this.resetSession();
+            answer = await send();
+        }
+
+        if (answer.data === undefined)
+        {
+            throw new AffineToolError('upload_failed', `Uploading ${data.length} bytes answered: ${answer.message}`,
+                'The workspace storage may be full or the file too big for the plan');
+        }
+    }
+
     private async graphqlOnce<T>(query: string, variables: Record<string, unknown>)
+        : Promise<{ data?: T; message: string; unauthenticated: boolean }>
+    {
+        return this.post<T>(JSON.stringify({ query, variables }), { 'content-type': 'application/json' }, HTTP_TIMEOUT_MS);
+    }
+
+    private async post<T>(body: string | FormData, extraHeaders: Record<string, string>, timeoutMs: number)
         : Promise<{ data?: T; message: string; unauthenticated: boolean }>
     {
         const cookie = await this.cookieHeader();
         const headers: Record<string, string> = {
-            'content-type': 'application/json',
+            ...extraHeaders,
             'cookie': cookie,
             'origin': this.baseUrl,
         };
@@ -100,25 +143,36 @@ export class AffineHttp
         const response = await fetch(`${this.baseUrl}/graphql`, {
             method: 'POST',
             headers,
-            body: JSON.stringify({ query, variables }),
-            signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
+            body,
+            signal: AbortSignal.timeout(timeoutMs),
         });
-        const body = await response.json() as GraphqlAnswer<T>;
+        const raw = await response.text();
+        let answer: GraphqlAnswer<T>;
 
-        if (body.errors?.length)
+        try
+        {
+            answer = JSON.parse(raw) as GraphqlAnswer<T>;
+        }
+        catch
+        {
+            // An HTML error page from a proxy, not a GraphQL answer
+            return { message: `GraphQL answered HTTP ${response.status}: ${raw.slice(0, 200)}`, unauthenticated: response.status === 401 };
+        }
+
+        if (answer.errors?.length)
         {
             return {
-                message: body.errors.map((error) => error.message).join('; '),
-                unauthenticated: body.errors.some((error) => error.extensions?.name === 'AUTHENTICATION_REQUIRED'),
+                message: answer.errors.map((error) => error.message).join('; '),
+                unauthenticated: answer.errors.some((error) => error.extensions?.name === 'AUTHENTICATION_REQUIRED'),
             };
         }
 
-        if (!response.ok || body.data === undefined)
+        if (!response.ok || answer.data === undefined)
         {
             return { message: `GraphQL answered HTTP ${response.status}`, unauthenticated: response.status === 401 };
         }
 
-        return { data: body.data, message: '', unauthenticated: false };
+        return { data: answer.data, message: '', unauthenticated: false };
     }
 
     private async signIn(): Promise<SessionCookies>
